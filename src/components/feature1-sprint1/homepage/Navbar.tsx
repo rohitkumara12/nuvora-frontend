@@ -11,6 +11,19 @@ const navigation = [
   { label: "Promo Spesial", href: "/#promo" },
 ];
 
+type NavigationItem = (typeof navigation)[number];
+
+interface NavigationLinkProps {
+  item: NavigationItem;
+  isActive: boolean;
+  onClose?: () => void;
+}
+
+interface MobileMenuProps {
+  isOpen: boolean;
+  onToggle: () => void;
+}
+
 // NUVORA LOGO
 function NavbarLogo() {
   return (
@@ -26,19 +39,30 @@ function NavbarLogo() {
   );
 }
 
+// DESKTOP NAVIGATION LINK
+function DesktopNavigationLink({ item, isActive }: NavigationLinkProps) {
+  return (
+    <Link key={item.label} href={item.href}
+      className={`whitespace-nowrap text-sm leading-5 hover:text-[#166534] ${
+        isActive
+          ? "font-semibold text-[#166534]"
+          : "font-medium text-[#4B5563]"
+      }`}>
+      {item.label}
+    </Link>
+  );
+}
+
 // DESKTOP NAVIGATION
 function DesktopNavigation() {
   return (
     <nav className="hidden items-center gap-6 lg:flex">
       {navigation.map((item, index) => (
-        <Link key={item.label} href={item.href}
-          className={`whitespace-nowrap text-sm leading-5 hover:text-[#166534] ${
-            index === 0
-              ? "font-semibold text-[#166534]"
-              : "font-medium text-[#4B5563]"
-          }`}>
-          {item.label}
-        </Link>
+        <DesktopNavigationLink
+          key={item.label}
+          item={item}
+          isActive={index === 0}
+        />
       ))}
     </nav>
   );
@@ -93,11 +117,6 @@ function AuthButtons() {
 }
 
 // MOBILE MENU BUTTON
-interface MobileMenuProps {
-  isOpen: boolean;
-  onToggle: () => void;
-}
-
 function MobileMenuButton({ isOpen, onToggle }: MobileMenuProps) {
   return (
     <button type="button" onClick={onToggle}
@@ -110,20 +129,30 @@ function MobileMenuButton({ isOpen, onToggle }: MobileMenuProps) {
   );
 }
 
+// MOBILE NAVIGATION LINK
+function MobileNavigationLink({ item, isActive, onClose }: NavigationLinkProps) {
+  return (
+    <Link href={item.href} onClick={onClose}
+      className={`rounded-lg px-3 py-2.5 text-sm ${
+        isActive
+          ? "bg-[#F0FDF4] font-semibold text-[#166534]"
+          : "font-medium text-[#4B5563]"
+      }`}>
+      {item.label}
+    </Link>
+  );
+}
+
 // MOBILE NAVIGATION
 function MobileNavigation({ onClose }: { onClose: () => void }) {
   return (
     <nav id="mobile-navigation"
       className="flex flex-col gap-3 border-t border-[#E5E7EB] px-4 py-4 md:px-8 lg:hidden">
       {navigation.map((item, index) => (
-        <Link key={item.label} href={item.href} onClick={onClose}
-          className={`rounded-lg px-3 py-2.5 text-sm ${
-            index === 0
-              ? "bg-[#F0FDF4] font-semibold text-[#166534]"
-              : "font-medium text-[#4B5563]"
-          }`}>
-          {item.label}
-        </Link>
+        <MobileNavigationLink
+          key={item.label} item={item}
+          isActive={index === 0} onClose={onClose}
+        />
       ))}
       <AuthButtons />
     </nav>
@@ -153,20 +182,26 @@ function NavbarRight() {
   );
 }
 
+// NAVBAR CONTENT
+function NavbarContent({ isOpen, onToggle }: MobileMenuProps) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8 lg:flex-nowrap lg:gap-6 lg:py-4">
+      <NavbarLeft isOpen={isOpen} onToggle={onToggle} />
+      <div className="order-last w-full min-w-0 lg:order-none lg:flex-1">
+        <SearchBar />
+      </div>
+      <NavbarRight />
+    </div>
+  );
+}
+
 // NAVBAR
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E5E7EB] bg-white">
       <div className="mx-auto w-full max-w-7xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8 lg:flex-nowrap lg:gap-6 lg:py-4">
-          <NavbarLeft isOpen={isOpen} onToggle={() => setIsOpen(!isOpen)} />
-          <div className="order-last w-full min-w-0 lg:order-none lg:flex-1">
-            <SearchBar />
-          </div>
-          <NavbarRight />
-        </div>
+        <NavbarContent isOpen={isOpen} onToggle={() => setIsOpen(!isOpen)} />
         {isOpen && <MobileNavigation onClose={() => setIsOpen(false)} />}
       </div>
     </header>
