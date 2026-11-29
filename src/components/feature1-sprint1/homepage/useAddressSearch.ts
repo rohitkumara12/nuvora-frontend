@@ -11,57 +11,80 @@ export interface AddressResult {
   };
 }
 
+interface AddressSearchState {
+  results: AddressResult[];
+  isSearching: boolean;
+  error: string;
+}
+
+type SetSearchState = (state: AddressSearchState) => void;
+
+const initialState: AddressSearchState = {
+  results: [],
+  isSearching: false,
+  error: '',
+};
+
+async function fetchAddresses(query: string, signal: AbortSignal) {
+  const response = await axios.get<AddressResult[]>('/api/geocoding', {
+    params: { q: query },
+    signal,
+  });
+
+  return response.data;
+}
+
+function getSuccessState(results: AddressResult[]): AddressSearchState {
+  return {
+    results,
+    isSearching: false,
+    error: results.length === 0 ? 'Alamat tidak ditemukan.' : '',
+  };
+}
+
+function getErrorState(): AddressSearchState {
+  return {
+    results: [],
+    isSearching: false,
+    error: 'Gagal mencari alamat.',
+  };
+}
+
+async function searchAddress(
+  query: string,
+  signal: AbortSignal,
+  setState: SetSearchState,
+) {
+  setState({ ...initialState, isSearching: true });
+
+  try {
+    const results = await fetchAddresses(query, signal);
+    if (!signal.aborted) setState(getSuccessState(results));
+  } catch {
+    if (!signal.aborted) setState(getErrorState());
+  }
+}
+
+function scheduleSearch(query: string, setState: SetSearchState) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    void searchAddress(query, controller.signal, setState);
+  }, 500);
+
+  return () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
+}
+
 export function useAddressSearch(query: string, enabled: boolean) {
-  const [results, setResults] = useState<AddressResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [error, setError] = useState('');
+  const [state, setState] = useState<AddressSearchState>(initialState);
 
   useEffect(() => {
     if (!enabled || !query.trim()) return;
 
-    const controller = new AbortController();
-
-    async function searchAddress() {
-      setIsSearching(true);
-      setError('');
-      setResults([]);
-
-      try {
-        const response = await axios.get<AddressResult[]>('/api/geocoding', {
-          params: { q: query },
-          signal: controller.signal,
-        });
-
-        if (!controller.signal.aborted) {
-          setResults(response.data);
-
-          if (response.data.length === 0) {
-            setError('Alamat tidak ditemukan.');
-          }
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setResults([]);
-          setError('Gagal mencari alamat.');
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsSearching(false);
-        }
-      }
-    }
-
-    const timer = setTimeout(searchAddress, 500);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
+    return scheduleSearch(query, setState);
   }, [query, enabled]);
 
-  return {
-    results: enabled ? results : [],
-    isSearching: enabled && isSearching,
-    error: enabled ? error : '',
-  };
+  return enabled && query.trim() ? state : initialState;
 }
