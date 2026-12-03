@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Nuvora N leaf icon">
+  <path fill="#075532" d="M18 112V16h25l42 57V16h25v96H86L43 54v58z"/>
+  <path fill="#83D52B" d="M25 106C28 73 52 51 98 42c-6 39-29 60-73 64Z"/>
+  <path d="M27 104c17-24 37-39 64-54" fill="none" stroke="#075532" stroke-width="4" stroke-linecap="round"/>
+</svg>
