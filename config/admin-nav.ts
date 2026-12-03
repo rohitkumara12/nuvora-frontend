@@ -9,6 +9,7 @@ import {
   Percent,
   Store,
   Tags,
+  UserCircle,
   Users,
 } from "lucide-react";
 import type { Role } from "@/types/user";
@@ -66,6 +67,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       { label: "Pengguna", href: "/admin/users", icon: Users, roles: SUPER_ONLY },
       { label: "Toko", href: "/admin/stores", icon: Store, roles: SUPER_ONLY },
+      { label: "Profil", href: "/admin/profile", icon: UserCircle, roles: ALL_ADMINS },
     ],
   },
 ];
