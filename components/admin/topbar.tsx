@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { Menu, Store } from "lucide-react";
 import { ROLE_LABEL, type User } from "@/types/user";
 import { LogoutButton } from "./logout-button";
+import { Avatar } from "./profile/avatar";
 
 type TopbarProps = {
   user: User;
@@ -11,7 +13,6 @@ type TopbarProps = {
 
 export function Topbar({ user, onMenuClick }: TopbarProps) {
   const displayName = user.name ?? user.email;
-  const initial = displayName.charAt(0).toUpperCase();
   const isSuper = user.role === "SUPER_ADMIN";
 
   return (
@@ -43,9 +44,9 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
         >
           {ROLE_LABEL[user.role]}
         </span>
-        <span className="flex size-9 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white">
-          {initial}
-        </span>
+        <Link href="/admin/profile" aria-label="Profil saya" className="rounded-full focus-visible:ring-2 focus-visible:ring-emerald-500">
+          <Avatar user={user} />
+        </Link>
         <LogoutButton />
       </div>
     </header>

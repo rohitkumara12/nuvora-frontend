@@ -15,3 +15,11 @@ export function getErrorMessage(error: unknown, fallback = "Terjadi kesalahan") 
   }
   return fallback;
 }
+
+/** Error per field dari backend (`details`), mis. `{ email: ["Email sudah terdaftar"] }`. */
+export function getFieldErrors(error: unknown): Record<string, string[]> {
+  if (axios.isAxiosError<{ details?: Record<string, string[]> }>(error)) {
+    return error.response?.data?.details ?? {};
+  }
+  return {};
+}
