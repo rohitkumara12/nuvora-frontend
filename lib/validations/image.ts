@@ -16,3 +16,26 @@ export const imageFileSchema = z
     message: "Format file harus .jpg, .jpeg, .png, atau .gif",
   })
   .refine((file) => file.size <= IMAGE_MAX_SIZE, { message: "Ukuran file maksimal 1MB" });
+
+/**
+ * Cek jenis file dari isinya (magic bytes), sama seperti backend (lib/storage.ts).
+ * Menangkap file yang hanya diganti ekstensinya, mis. "dokumen.pdf" → "foto.png".
+ */
+async function hasImageSignature(file: File) {
+  const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const startsWith = (sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  return (
+    startsWith([0xff, 0xd8, 0xff]) || // JPEG
+    startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) || // PNG
+    startsWith([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) || // GIF87a
+    startsWith([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]) // GIF89a
+  );
+}
+
+/** Validasi lengkap satu file gambar. Return pesan error, atau null jika valid. */
+export async function validateImageFile(file: File): Promise<string | null> {
+  const result = imageFileSchema.safeParse(file);
+  if (!result.success) return result.error.issues[0].message;
+  if (!(await hasImageSignature(file))) return "Isi file bukan gambar .jpg, .png, atau .gif";
+  return null;
+}

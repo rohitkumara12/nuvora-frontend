@@ -1,12 +1,14 @@
 import { Suspense, cache } from "react";
 import type { Metadata } from "next";
 import { z } from "zod";
-import { Search } from "lucide-react";
+import Link from "next/link";
+import { Search, X } from "lucide-react";
 import { requireRole, serverFetch } from "@/lib/dal";
 import { redirect } from "next/navigation";
 import { buildHref, firstParam, pageParamSchema, type Paginated, type SearchParams } from "@/lib/pagination";
 import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
+import { SortableHeader, type SortOrder } from "@/components/admin/sortable-header";
 import { StoreAdminDialog, type StoreOption } from "@/components/admin/users/store-admin-dialog";
 import { ResendInvitationButton } from "@/components/admin/users/resend-invitation-button";
 import { ROLE_LABEL, type Role } from "@/types/user";
@@ -27,12 +29,26 @@ type UserRow = {
 
 const PAGE_SIZE = 10;
 const ROLES = ["USER", "STORE_ADMIN", "SUPER_ADMIN"] as const satisfies readonly Role[];
+const STATUSES = ["verified", "unverified"] as const;
+type Status = (typeof STATUSES)[number];
+const STATUS_LABEL: Record<Status, string> = {
+  verified: "Aktif",
+  unverified: "Belum aktif",
+};
+/** Kolom yang bisa diurutkan; harus sama dengan USER_SORT_FIELDS di backend. */
+const SORT_FIELDS = ["createdAt", "name", "email", "role"] as const;
+type SortField = (typeof SORT_FIELDS)[number];
+const DEFAULT_SORT = { sortBy: "createdAt", order: "desc" } as const satisfies { sortBy: SortField; order: SortOrder };
 
 /** Filter dari URL. Nilai yang tidak valid diabaikan (bukan error), karena URL bisa diketik manual. */
 const filterSchema = z.object({
   page: pageParamSchema,
   search: z.string().trim().max(100).optional().catch(undefined),
   role: z.enum(ROLES).optional().catch(undefined),
+  status: z.enum(STATUSES).optional().catch(undefined),
+  storeId: z.uuid().optional().catch(undefined),
+  sortBy: z.enum(SORT_FIELDS).catch(DEFAULT_SORT.sortBy),
+  order: z.enum(["asc", "desc"]).catch(DEFAULT_SORT.order),
 });
 
 function parseFilters(params: SearchParams) {
@@ -40,6 +56,10 @@ function parseFilters(params: SearchParams) {
     page: firstParam(params.page),
     search: firstParam(params.search) || undefined,
     role: firstParam(params.role) || undefined,
+    status: firstParam(params.status) || undefined,
+    storeId: firstParam(params.storeId) || undefined,
+    sortBy: firstParam(params.sortBy),
+    order: firstParam(params.order),
   });
 }
 
@@ -83,6 +103,10 @@ async function UsersTable({ searchParams }: { searchParams: Promise<SearchParams
   const query = new URLSearchParams({ page: String(filters.page), limit: String(PAGE_SIZE) });
   if (filters.search) query.set("search", filters.search);
   if (filters.role) query.set("role", filters.role);
+  if (filters.status) query.set("status", filters.status);
+  if (filters.storeId) query.set("storeId", filters.storeId);
+  query.set("sortBy", filters.sortBy);
+  query.set("order", filters.order);
 
   const [{ items, meta }, stores] = await Promise.all([
     serverFetch<Paginated<UserRow>>(`/admin/users?${query}`),
@@ -94,28 +118,44 @@ async function UsersTable({ searchParams }: { searchParams: Promise<SearchParams
     redirect(buildHref("/admin/users", params, { page: meta.totalPages === 1 ? null : meta.totalPages }));
   }
 
+  const sortProps = {
+    sortBy: filters.sortBy,
+    order: filters.order,
+    defaultSort: DEFAULT_SORT,
+    pathname: "/admin/users",
+    searchParams: params,
+  };
+
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <UsersFilter search={filters.search} role={filters.role} />
+      <UsersFilter filters={filters} stores={stores} />
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3 font-medium">Nama</th>
-              <th className="px-4 py-3 font-medium">Role</th>
+              <SortableHeader label="Nama" field="name" {...sortProps} />
+              <SortableHeader label="Email" field="email" {...sortProps} className="hidden md:table-cell" />
+              <SortableHeader label="Role" field="role" {...sortProps} />
               <th className="px-4 py-3 font-medium">Toko</th>
               <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Terdaftar</th>
+              <SortableHeader label="Terdaftar" field="createdAt" firstOrder="desc" {...sortProps} />
               <th className="px-4 py-3 text-right font-medium">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
-                  {filters.search || filters.role
-                    ? "Tidak ada pengguna yang cocok dengan filter."
-                    : "Belum ada pengguna."}
+                <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
+                  {hasActiveFilter(filters) ? (
+                    <>
+                      Tidak ada pengguna yang cocok dengan filter.{" "}
+                      <Link href={resetHref(filters)} className="font-medium text-emerald-700 hover:underline">
+                        Hapus filter
+                      </Link>
+                    </>
+                  ) : (
+                    "Belum ada pengguna."
+                  )}
                 </td>
               </tr>
             )}
@@ -123,8 +163,10 @@ async function UsersTable({ searchParams }: { searchParams: Promise<SearchParams
               <tr key={u.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
                   <p className="font-medium">{u.name ?? "-"}</p>
-                  <p className="text-xs text-slate-500">{u.email}</p>
+                  {/* Di layar kecil kolom Email disembunyikan, jadi email tampil di bawah nama. */}
+                  <p className="text-xs text-slate-500 md:hidden">{u.email}</p>
                 </td>
+                <td className="hidden px-4 py-3 text-slate-600 md:table-cell">{u.email}</td>
                 <td className="px-4 py-3">{ROLE_LABEL[u.role]}</td>
                 <td className="px-4 py-3">{u.store?.name ?? "-"}</td>
                 <td className="px-4 py-3">
@@ -152,34 +194,59 @@ async function UsersTable({ searchParams }: { searchParams: Promise<SearchParams
   );
 }
 
+type Filters = ReturnType<typeof parseFilters>;
+
+function isDefaultSort(filters: Pick<Filters, "sortBy" | "order">) {
+  return filters.sortBy === DEFAULT_SORT.sortBy && filters.order === DEFAULT_SORT.order;
+}
+
+function hasActiveFilter(filters: Filters) {
+  return Boolean(filters.search || filters.role || filters.status || filters.storeId);
+}
+
+/** URL tanpa filter, tapi urutan yang sedang dipakai tetap dipertahankan. */
+function resetHref(filters: Filters) {
+  return isDefaultSort(filters) ? "/admin/users" : `/admin/users?sortBy=${filters.sortBy}&order=${filters.order}`;
+}
+
 /**
- * Form GET biasa: submit mengubah URL (?search=&role=) dan otomatis kembali ke halaman 1,
- * karena `page` tidak ikut dikirim. Tetap berfungsi tanpa JavaScript.
+ * Form GET biasa: submit mengubah URL (?search=&role=&status=&storeId=) dan otomatis kembali
+ * ke halaman 1, karena `page` tidak ikut dikirim. Tetap berfungsi tanpa JavaScript.
+ * Mobile: pencarian satu baris penuh, filter 2 kolom. Desktop: semua dalam satu baris.
  */
-function UsersFilter({ search, role }: { search?: string; role?: Role }) {
+function UsersFilter({ filters, stores }: { filters: Filters; stores: StoreOption[] }) {
+  const { search, role, status, storeId } = filters;
+
   const inputClass =
-    "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
 
   return (
     <form
       action="/admin/users"
       // key: isi ulang nilai input saat filter berubah lewat navigasi (mis. tombol Back).
-      key={`${search ?? ""}|${role ?? ""}`}
-      className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-4"
+      key={[search, role, status, storeId].map((v) => v ?? "").join("|")}
+      className="grid grid-cols-2 gap-2 border-b border-slate-200 p-4 lg:flex lg:flex-wrap lg:items-center"
     >
-      <div className="relative min-w-56 flex-1">
+      {/* Urutan ikut terkirim saat filter diterapkan (kecuali urutan default, supaya URL tetap bersih). */}
+      {!isDefaultSort(filters) && (
+        <>
+          <input type="hidden" name="sortBy" value={filters.sortBy} />
+          <input type="hidden" name="order" value={filters.order} />
+        </>
+      )}
+      <div className="relative col-span-2 lg:min-w-56 lg:flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
         <input
           type="search"
           name="search"
           defaultValue={search}
           maxLength={100}
-          placeholder="Cari nama atau email"
-          aria-label="Cari nama atau email"
-          className={`${inputClass} w-full pl-9`}
+          placeholder="Cari nama, email, atau toko"
+          aria-label="Cari nama, email, atau toko"
+          className={`${inputClass} pl-9`}
         />
       </div>
-      <select name="role" defaultValue={role ?? ""} aria-label="Filter role" className={inputClass}>
+      <select name="role" defaultValue={role ?? ""} aria-label="Filter role" className={`${inputClass} lg:w-auto`}>
         <option value="">Semua role</option>
         {ROLES.map((r) => (
           <option key={r} value={r}>
@@ -187,9 +254,44 @@ function UsersFilter({ search, role }: { search?: string; role?: Role }) {
           </option>
         ))}
       </select>
-      <button type="submit" className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
-        Terapkan
-      </button>
+      <select name="status" defaultValue={status ?? ""} aria-label="Filter status" className={`${inputClass} lg:w-auto`}>
+        <option value="">Semua status</option>
+        {STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {STATUS_LABEL[s]}
+          </option>
+        ))}
+      </select>
+      <select
+        name="storeId"
+        defaultValue={storeId ?? ""}
+        aria-label="Filter toko"
+        className={`${inputClass} col-span-2 sm:col-span-1 lg:w-auto lg:max-w-56`}
+      >
+        <option value="">Semua toko</option>
+        {stores.map((store) => (
+          <option key={store.id} value={store.id}>
+            {store.name}
+          </option>
+        ))}
+      </select>
+      <div className="col-span-2 flex gap-2 sm:col-span-1">
+        <button
+          type="submit"
+          className="flex-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 lg:flex-none"
+        >
+          Terapkan
+        </button>
+        {hasActiveFilter(filters) && (
+          <Link
+            href={resetHref(filters)}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+          >
+            <X className="size-4" />
+            Reset
+          </Link>
+        )}
+      </div>
     </form>
   );
 }
