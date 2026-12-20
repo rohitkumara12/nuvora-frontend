@@ -1,35 +1,35 @@
-import Image from 'next/image';
+import { ImageOff } from 'lucide-react';
 import type { ProductProps } from './product-list.types';
-import { getBadgeColor } from './product-list.utils';
 
 function ProductPhoto({ product }: ProductProps) {
+  const fade = product.isAvailable ? '' : 'opacity-50 grayscale';
+
+  if (!product.imageUrl) {
+    return (
+      <span
+        className={`absolute inset-0 flex items-center justify-center bg-[#F5F8F3] text-[#9CA3AF] ${fade}`}
+      >
+        <ImageOff size={32} aria-hidden />
+        <span className="sr-only">Belum ada foto {product.name}</span>
+      </span>
+    );
+  }
+
   return (
-    <Image
-      src={product.image}
+    // eslint-disable-next-line @next/next/no-img-element -- URL bisa dari Supabase atau /api/uploads (dev)
+    <img
+      src={product.imageUrl}
       alt={product.name}
-      fill
-      className="object-contain"
-      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 284px"
+      loading="lazy"
+      className={`absolute inset-0 size-full object-contain ${fade}`}
     />
   );
 }
 
-function PrimaryBadge({ badge }: { badge: string }) {
+function SoldOutBadge() {
   return (
-    <span
-      className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${getBadgeColor(badge)}`}
-    >
-      {badge}
-    </span>
-  );
-}
-
-function SecondaryBadge({ badge }: { badge?: string }) {
-  if (!badge) return null;
-
-  return (
-    <span className="absolute right-2 top-2 rounded-full bg-[#EAF7DE] px-2 py-0.5 text-[10px] font-semibold text-[#003C21]">
-      {badge}
+    <span className="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+      Stok Habis
     </span>
   );
 }
@@ -38,8 +38,7 @@ export default function ProductImage({ product }: ProductProps) {
   return (
     <div className="relative aspect-square w-full bg-white">
       <ProductPhoto product={product} />
-      <PrimaryBadge badge={product.badge} />
-      <SecondaryBadge badge={product.secondaryBadge} />
+      {!product.isAvailable && <SoldOutBadge />}
     </div>
   );
 }

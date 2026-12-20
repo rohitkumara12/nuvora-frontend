@@ -3,7 +3,6 @@ import LocationBar from "../src/components/feature1-sprint1/homepage/LocationBar
 import Hero from "../src/components/feature1-sprint1/homepage/Hero";
 import Categories from "../src/components/feature1-sprint1/homepage/Categories";
 import ProductList from "../src/components/feature1-sprint1/homepage/ProductList";
-import Pagination from "../src/components/feature1-sprint1/homepage/Pagination";
 import Footer from "../src/components/feature1-sprint1/homepage/Footer";
 
 export default function Home() {
@@ -14,7 +13,6 @@ export default function Home() {
       <Hero />
       <Categories />
       <ProductList />
-      <Pagination />
       <Footer />
     </div>
   );
