@@ -8,14 +8,13 @@ import axios from "axios";
 import { z } from "zod";
 import { MailCheck, Pencil, Plus, X } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
-
-export type StoreOption = { id: string; name: string };
+import type { StoreOption } from "@/types/store";
 
 export type EditableAdmin = {
   id: string;
   name: string | null;
   email: string;
-  store: { id: string; name: string } | null;
+  store: { id: string; name: string; isActive: boolean } | null;
   invitation: { expiresAt: string; expired: boolean } | null;
 };
 
@@ -44,6 +43,11 @@ export function StoreAdminDialog(props: Props) {
   const [serverError, setServerError] = useState<string | null>(null);
   // Diisi setelah undangan dikirim, supaya super admin tahu email sudah keluar.
   const [notice, setNotice] = useState<{ message: string; ok: boolean } | null>(null);
+
+  const currentStore = admin?.store ?? null;
+  // Toko nonaktif tidak bisa dipilih; toko admin saat ini tetap tampil (disabled) supaya nilainya terlihat.
+  const storeChoices = stores.filter((s) => s.isActive || s.id === currentStore?.id);
+  const hasActiveStore = stores.some((s) => s.isActive);
 
   const defaults: FormValues = {
     name: admin?.name ?? "",
@@ -196,12 +200,18 @@ export function StoreAdminDialog(props: Props) {
             <Field label="Toko" htmlFor={`${uid}-store`} error={errors.storeId?.message}>
               <select id={`${uid}-store`} {...register("storeId")} className={inputClass}>
                 <option value="">Pilih toko</option>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
+                {storeChoices.map((s) => (
+                  <option key={s.id} value={s.id} disabled={!s.isActive}>
+                    {`${s.name}${s.isActive ? "" : " (nonaktif)"}`}
                   </option>
                 ))}
               </select>
+              {currentStore && !currentStore.isActive && (
+                <p className="mt-1 text-xs text-amber-700">Toko saat ini nonaktif. Pilih toko aktif untuk memindahkan admin.</p>
+              )}
+              {!hasActiveStore && (
+                <p className="mt-1 text-xs text-slate-500">Belum ada toko aktif. Aktifkan atau tambah toko di halaman Toko.</p>
+              )}
             </Field>
           </div>
 

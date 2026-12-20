@@ -9,7 +9,9 @@ import { buildHref, firstParam, pageParamSchema, type Paginated, type SearchPara
 import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
 import { SortableHeader, type SortOrder } from "@/components/admin/sortable-header";
-import { StoreAdminDialog, type StoreOption } from "@/components/admin/users/store-admin-dialog";
+import { StoreAdminDialog } from "@/components/admin/users/store-admin-dialog";
+import { StoreStatusBadge } from "@/components/admin/stores/store-badges";
+import type { StoreOption } from "@/types/store";
 import { ResendInvitationButton } from "@/components/admin/users/resend-invitation-button";
 import { ROLE_LABEL, type Role } from "@/types/user";
 
@@ -22,7 +24,7 @@ type UserRow = {
   role: Role;
   isVerified: boolean;
   createdAt: string;
-  store: { id: string; name: string } | null;
+  store: { id: string; name: string; isActive: boolean } | null;
   /** Ada jika akun belum aktif dan masih punya undangan (aktif atau kedaluwarsa). */
   invitation: { expiresAt: string; expired: boolean } | null;
 };
@@ -98,7 +100,13 @@ async function UsersTable({ searchParams }: { searchParams: Promise<SearchParams
   // Halaman khusus Super Admin. Store admin yang membuka URL ini langsung mendapat 403.
   await requireRole(["SUPER_ADMIN"]);
   const params = await searchParams;
-  const filters = parseFilters(params);
+  const stores = await getStores();
+  const parsed = parseFilters(params);
+  // ?storeId= toko yang sudah dihapus / tidak dikenal → diabaikan, supaya filter tidak "tak terlihat".
+  const filters: Filters = {
+    ...parsed,
+    storeId: stores.some((s) => s.id === parsed.storeId) ? parsed.storeId : undefined,
+  };
 
   const query = new URLSearchParams({ page: String(filters.page), limit: String(PAGE_SIZE) });
   if (filters.search) query.set("search", filters.search);
@@ -108,10 +116,7 @@ async function UsersTable({ searchParams }: { searchParams: Promise<SearchParams
   query.set("sortBy", filters.sortBy);
   query.set("order", filters.order);
 
-  const [{ items, meta }, stores] = await Promise.all([
-    serverFetch<Paginated<UserRow>>(`/admin/users?${query}`),
-    getStores(),
-  ]);
+  const { items, meta } = await serverFetch<Paginated<UserRow>>(`/admin/users?${query}`);
 
   // ?page= melebihi jumlah halaman (mis. URL lama setelah data dihapus) → ke halaman terakhir.
   if (meta.total > 0 && meta.page > meta.totalPages) {
@@ -168,7 +173,16 @@ async function UsersTable({ searchParams }: { searchParams: Promise<SearchParams
                 </td>
                 <td className="hidden px-4 py-3 text-slate-600 md:table-cell">{u.email}</td>
                 <td className="px-4 py-3">{ROLE_LABEL[u.role]}</td>
-                <td className="px-4 py-3">{u.store?.name ?? "-"}</td>
+                <td className="px-4 py-3">
+                  {u.store ? (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {u.store.name}
+                      {!u.store.isActive && <StoreStatusBadge isActive={false} />}
+                    </span>
+                  ) : (
+                    "-"
+                  )}
+                </td>
                 <td className="px-4 py-3">
                   <StatusBadge user={u} />
                 </td>
@@ -271,7 +285,7 @@ function UsersFilter({ filters, stores }: { filters: Filters; stores: StoreOptio
         <option value="">Semua toko</option>
         {stores.map((store) => (
           <option key={store.id} value={store.id}>
-            {store.name}
+            {`${store.name}${store.isActive ? "" : " (nonaktif)"}`}
           </option>
         ))}
       </select>

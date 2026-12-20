@@ -16,7 +16,7 @@ function ProductSubtitle({ storeName }: { storeName: string }) {
     <p className="text-sm text-[#647067]">
       Menampilkan produk segar yang tersedia di{' '}
       <span className="font-semibold text-[#003C21]">{storeName}.</span> Stok
-      diperbarui otomatis.
+      sesuai toko ini.
     </p>
   );
 }

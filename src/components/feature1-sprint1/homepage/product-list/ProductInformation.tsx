@@ -1,10 +1,11 @@
+import { formatWeight } from '@/lib/format';
 import type { ProductProps } from './product-list.types';
 import { getStockColor, getStockLabel } from './product-list.utils';
 
-function ProductDescription({ description }: { description: string }) {
+function ProductMeta({ product }: ProductProps) {
   return (
     <p className="truncate text-xs leading-4 text-[#647067]">
-      {description}
+      {product.category.name} · {formatWeight(product.weightGram)}
     </p>
   );
 }
@@ -19,9 +20,7 @@ function ProductName({ name }: { name: string }) {
 
 function ProductStock({ stock }: { stock: number }) {
   return (
-    <p
-      className={`text-xs font-medium leading-4 ${getStockColor(stock)}`}
-    >
+    <p className={`text-xs font-medium leading-4 ${getStockColor(stock)}`}>
       {getStockLabel(stock)}
     </p>
   );
@@ -30,7 +29,7 @@ function ProductStock({ stock }: { stock: number }) {
 export default function ProductInformation({ product }: ProductProps) {
   return (
     <div className="flex flex-col gap-1">
-      <ProductDescription description={product.description} />
+      <ProductMeta product={product} />
       <ProductName name={product.name} />
       <ProductStock stock={product.stock} />
     </div>

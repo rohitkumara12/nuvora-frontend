@@ -2,12 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, History, Pencil, Store } from "lucide-react";
+import { ArrowLeft, History, Pencil, Store } from "lucide-react";
 import { ApiError, requireAdmin, serverFetch } from "@/lib/dal";
 import { formatDateTime, formatRupiah, formatWeight } from "@/lib/format";
 import { ProductGallery } from "@/components/admin/products/product-gallery";
 import { ProductStatusBadge, StockBadge } from "@/components/admin/products/stock-badge";
-import { JOURNAL_REASON_LABEL, LOW_STOCK_THRESHOLD, type AdminProductDetail, type StockJournalEntry, type StoreStock } from "@/types/product";
+import { LOW_STOCK_THRESHOLD, type AdminProductDetail, type StoreStock } from "@/types/product";
 import type { User } from "@/types/user";
 
 export const metadata: Metadata = { title: "Detail Produk" };
@@ -86,8 +86,7 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <StockSummary product={product} />
-          <StoreStockList stocks={product.stocks} user={user} />
-          <RecentJournals journals={product.recentJournals} />
+          <StoreStockList stocks={product.stocks} productName={product.name} user={user} />
         </div>
       </div>
     </div>
@@ -144,8 +143,11 @@ function StockSummary({ product }: { product: AdminProductDetail }) {
   );
 }
 
-function StoreStockList({ stocks, user }: { stocks: StoreStock[]; user: User }) {
+function StoreStockList({ stocks, productName, user }: { stocks: StoreStock[]; productName: string; user: User }) {
   const isSuper = user.role === "SUPER_ADMIN";
+  // Riwayat & ubah stok ada di Inventori, dibuka dengan toko dan produk ini sudah terpilih.
+  const inventoryHref = (storeId: string) =>
+    `/admin/inventory?${new URLSearchParams({ storeId, search: productName })}`;
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -153,7 +155,7 @@ function StoreStockList({ stocks, user }: { stocks: StoreStock[]; user: User }) 
         <h2 className="font-semibold">Stok per toko</h2>
         <p className="mt-0.5 text-xs text-slate-500">
           {isSuper ? "Semua toko." : "Anda hanya dapat melihat stok di toko Anda."} Batas menipis: ≤{" "}
-          {LOW_STOCK_THRESHOLD}.
+          {LOW_STOCK_THRESHOLD}. Ubah stok dan lihat riwayatnya di Inventori.
         </p>
       </div>
 
@@ -173,7 +175,10 @@ function StoreStockList({ stocks, user }: { stocks: StoreStock[]; user: User }) 
                     {s.updatedAt && ` · ${formatDateTime(s.updatedAt)}`}
                   </p>
                 </div>
-                <StockBadge stock={s.stock} showLabel />
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <StockBadge stock={s.stock} showLabel />
+                  <HistoryLink href={inventoryHref(s.store.id)} storeName={s.store.name} />
+                </div>
               </li>
             ))}
           </ul>
@@ -187,6 +192,9 @@ function StoreStockList({ stocks, user }: { stocks: StoreStock[]; user: User }) 
                   <th className="hidden px-5 py-3 font-medium md:table-cell">Kota</th>
                   <th className="px-5 py-3 font-medium">Terakhir berubah</th>
                   <th className="px-5 py-3 text-right font-medium">Stok</th>
+                  <th className="px-5 py-3 text-right font-medium">
+                    <span className="sr-only">Riwayat</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -208,6 +216,9 @@ function StoreStockList({ stocks, user }: { stocks: StoreStock[]; user: User }) 
                     <td className="px-5 py-3 text-right">
                       <StockBadge stock={s.stock} showLabel />
                     </td>
+                    <td className="px-5 py-3 text-right">
+                      <HistoryLink href={inventoryHref(s.store.id)} storeName={s.store.name} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -216,6 +227,19 @@ function StoreStockList({ stocks, user }: { stocks: StoreStock[]; user: User }) 
         </>
       )}
     </section>
+  );
+}
+
+function HistoryLink({ href, storeName }: { href: string; storeName: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label={`Riwayat stok di ${storeName}`}
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-md text-xs font-medium text-emerald-700 hover:underline"
+    >
+      <History className="size-3.5" />
+      Riwayat
+    </Link>
   );
 }
 
@@ -238,55 +262,6 @@ function StoreName({ store }: { store: StoreStock["store"] }) {
       {store.isMain && <span className="text-[11px] font-medium text-emerald-700">Utama</span>}
       {!store.isActive && <span className="text-[11px] font-medium text-slate-400">Nonaktif</span>}
     </p>
-  );
-}
-
-function RecentJournals({ journals }: { journals: StockJournalEntry[] }) {
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <div className="flex items-center gap-2 border-b border-slate-200 p-4 sm:px-5">
-        <History className="size-4 text-slate-400" />
-        <h2 className="font-semibold">Riwayat stok terakhir</h2>
-      </div>
-
-      {journals.length === 0 ? (
-        <p className="px-4 py-10 text-center text-sm text-slate-500">Belum ada perubahan stok.</p>
-      ) : (
-        <ol className="divide-y divide-slate-100">
-          {journals.map((j) => {
-            const isIn = j.type === "IN";
-            return (
-              <li key={j.id} className="flex gap-3 p-4 sm:px-5">
-                <span
-                  className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
-                    isIn ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
-                  }`}
-                >
-                  {isIn ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <p className="text-sm font-medium">
-                      {JOURNAL_REASON_LABEL[j.reason]} · <span className="font-normal text-slate-600">{j.store.name}</span>
-                    </p>
-                    <p className={`text-sm font-semibold tabular-nums ${isIn ? "text-emerald-700" : "text-red-600"}`}>
-                      {isIn ? "+" : "−"}
-                      {j.quantity.toLocaleString("id-ID")}
-                    </p>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {j.quantityBefore.toLocaleString("id-ID")} → {j.quantityAfter.toLocaleString("id-ID")} ·{" "}
-                    {formatDateTime(j.createdAt)}
-                    {j.createdBy && ` · ${j.createdBy}`}
-                  </p>
-                  {j.note && <p className="mt-1 text-xs text-slate-600">{j.note}</p>}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
   );
 }
 
