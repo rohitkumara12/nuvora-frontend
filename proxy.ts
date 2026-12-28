@@ -4,7 +4,7 @@ const SESSION_COOKIE = "nuvora_token";
 
 /**
  * Pengecekan cepat (optimistic): kalau tidak ada cookie login sama sekali,
- * langsung arahkan ke /login tanpa merender halaman admin.
+ * langsung arahkan ke /login tanpa merender halaman admin atau Voucher Saya.
  * Validasi token & role yang sebenarnya dilakukan di lib/dal.ts dan di backend.
  */
 export function proxy(request: NextRequest) {
@@ -17,5 +17,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/vouchers"],
 };

@@ -39,3 +39,19 @@ export type AdminVoucher = {
   /** Jumlah pembeli yang sudah menerima voucher ini. */
   issuedCount: number;
 };
+
+/** Status voucher milik user, dihitung backend (userVoucherStatus). `inactive` = dinonaktifkan admin. */
+export const USER_VOUCHER_STATUSES = ["available", "used", "expired", "inactive"] as const;
+export type UserVoucherStatus = (typeof USER_VOUCHER_STATUSES)[number];
+
+/** Voucher milik user yang login (GET /vouchers). */
+export type MyVoucher = Pick<
+  AdminVoucher,
+  "id" | "name" | "description" | "scope" | "valueType" | "value" | "maxDiscount" | "minPurchase" | "store" | "createdAt"
+> & {
+  code: string;
+  status: UserVoucherStatus;
+  expiresAt: string;
+  usedAt: string | null;
+  product: { id: string; name: string; slug: string } | null;
+};

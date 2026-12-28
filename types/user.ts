@@ -9,6 +9,8 @@ export type User = {
   avatarUrl: string | null;
   role: Role;
   isVerified: boolean;
+  /** Kode yang dibagikan ke calon user baru. */
+  referralCode: string;
   store: { id: string; name: string } | null;
 };
 
