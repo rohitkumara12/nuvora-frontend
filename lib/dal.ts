@@ -48,6 +48,13 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   }
 });
 
+/** Wajib login (role apa pun). Jika tidak: ke /login, lalu kembali ke `next`. */
+export async function requireUser(next: string): Promise<User> {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  return user;
+}
+
 /** Wajib login sebagai admin (super/store). Jika tidak: ke /login atau halaman 403. */
 export async function requireAdmin(): Promise<User> {
   const user = await getCurrentUser();

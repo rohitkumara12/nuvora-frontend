@@ -1,5 +1,5 @@
 import { formatDateTime, formatRupiah } from "@/lib/format";
-import type { AdminVoucher, VoucherScope, VoucherStatus, VoucherTrigger } from "@/types/voucher";
+import type { AdminVoucher, UserVoucherStatus, VoucherScope, VoucherStatus, VoucherTrigger } from "@/types/voucher";
 
 export const VOUCHER_SCOPE_LABEL: Record<VoucherScope, string> = {
   ORDER_TOTAL: "Total belanja",
@@ -22,6 +22,13 @@ export const VOUCHER_TRIGGER_LABEL: Record<VoucherTrigger, string> = {
 
 export const VOUCHER_STATUS_LABEL: Record<VoucherStatus, string> = {
   active: "Aktif",
+  expired: "Kedaluwarsa",
+  inactive: "Nonaktif",
+};
+
+export const USER_VOUCHER_STATUS_LABEL: Record<UserVoucherStatus, string> = {
+  available: "Bisa dipakai",
+  used: "Terpakai",
   expired: "Kedaluwarsa",
   inactive: "Nonaktif",
 };
