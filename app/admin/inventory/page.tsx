@@ -16,6 +16,7 @@ import { JournalHistoryButton, JournalHistoryProvider } from "@/components/admin
 import { LastChange } from "@/components/admin/inventory/journal-item";
 import { StoreChooser } from "@/components/admin/inventory/store-chooser";
 import { StorePicker } from "@/components/admin/inventory/store-picker";
+import { NoStoreNotice } from "@/components/admin/no-store-notice";
 import { LOW_STOCK_THRESHOLD } from "@/types/product";
 import type { InventoryPage, InventoryRow, InventoryStore } from "@/types/inventory";
 
@@ -311,22 +312,6 @@ function EmptyState({ hasFilter, resetHref }: { hasFilter: boolean; resetHref: s
           Hapus filter
         </Link>
       )}
-    </div>
-  );
-}
-
-function NoStoreNotice({
-  message,
-  hint = "Hubungi Super Admin agar akun Anda ditugaskan ke toko.",
-}: {
-  message: string;
-  hint?: string;
-}) {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
-      <Store className="mb-3 size-8 text-slate-400" />
-      <p className="text-sm font-medium text-slate-900">{message}</p>
-      <p className="mt-1 text-sm text-slate-500">{hint}</p>
     </div>
   );
 }
