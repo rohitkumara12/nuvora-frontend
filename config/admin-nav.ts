@@ -9,6 +9,7 @@ import {
   Percent,
   Store,
   Tags,
+  Ticket,
   UserCircle,
   Users,
 } from "lucide-react";
@@ -49,6 +50,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: "Kategori", href: "/admin/categories", icon: Tags, roles: ALL_ADMINS },
       { label: "Inventori", href: "/admin/inventory", icon: Boxes, roles: ALL_ADMINS },
       { label: "Diskon", href: "/admin/discounts", icon: Percent, roles: ALL_ADMINS },
+      { label: "Voucher", href: "/admin/vouchers", icon: Ticket, roles: ALL_ADMINS },
     ],
   },
   {

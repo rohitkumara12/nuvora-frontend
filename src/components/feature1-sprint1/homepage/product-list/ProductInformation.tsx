@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { formatWeight } from '@/lib/format';
 import type { ProductProps } from './product-list.types';
 import { getStockColor, getStockLabel } from './product-list.utils';
@@ -10,10 +11,15 @@ function ProductMeta({ product }: ProductProps) {
   );
 }
 
-function ProductName({ name }: { name: string }) {
+function ProductName({ name, slug }: { name: string; slug: string }) {
   return (
     <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-[#17251C] lg:min-h-0 lg:truncate lg:text-base lg:leading-6">
-      {name}
+      <Link
+        href={`/products/${encodeURIComponent(slug)}`}
+        className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003C21]"
+      >
+        {name}
+      </Link>
     </h3>
   );
 }
@@ -30,7 +36,7 @@ export default function ProductInformation({ product }: ProductProps) {
   return (
     <div className="flex flex-col gap-1">
       <ProductMeta product={product} />
-      <ProductName name={product.name} />
+      <ProductName name={product.name} slug={product.slug} />
       <ProductStock stock={product.stock} />
     </div>
   );

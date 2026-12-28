@@ -1,5 +1,19 @@
 import type { PaginationMeta } from '@/lib/pagination';
 
+/** Diskon produk aktif di toko terpilih (dari backend). MIN_PURCHASE tidak termasuk. */
+export interface ProductDiscount {
+  id: string;
+  name: string;
+  type: 'DIRECT' | 'BUY_X_GET_Y';
+  valueType: 'PERCENTAGE' | 'NOMINAL' | null;
+  value: number | null;
+  buyQty: number | null;
+  freeQty: number | null;
+  endAt: string;
+  /** Harga per unit setelah diskon. BUY_X_GET_Y = harga asli. */
+  finalPrice: number;
+}
+
 export interface CatalogProduct {
   id: string;
   name: string;
@@ -12,6 +26,8 @@ export interface CatalogProduct {
   /** Stok di toko terpilih; produk tanpa baris stok = 0. */
   stock: number;
   isAvailable: boolean;
+  /** null bila tidak ada diskon produk aktif di toko ini. */
+  discount: ProductDiscount | null;
 }
 
 export interface CatalogStore {

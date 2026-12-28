@@ -1,4 +1,5 @@
 import { ImageOff } from 'lucide-react';
+import ProductDiscountBadge from './ProductDiscountBadge';
 import type { ProductProps } from './product-list.types';
 
 function ProductPhoto({ product }: ProductProps) {
@@ -39,6 +40,11 @@ export default function ProductImage({ product }: ProductProps) {
     <div className="relative aspect-square w-full bg-white">
       <ProductPhoto product={product} />
       {!product.isAvailable && <SoldOutBadge />}
+      {product.discount && (
+        <span className="absolute right-2 top-2">
+          <ProductDiscountBadge discount={product.discount} />
+        </span>
+      )}
     </div>
   );
 }
